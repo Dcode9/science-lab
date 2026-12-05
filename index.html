@@ -2,113 +2,913 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ScienceLab: Light Optics</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Interactive NCERT Class 10 light optics ray-diagram simulator for concave and convex mirrors and lenses.">
+    <meta name="theme-color" content="#11151c">
+    <title>ScienceLab — Light Optics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <style>
-        /* Smooth transitions for interactive elements */
-        .btn-transition { transition: all 0.2s ease-in-out; }
-        /* Prevent canvas touch actions from scrolling on mobile while adjusting */
-        canvas { touch-action: none; }
+        /* =====================================================================
+           ScienceLab Design Tokens — Dark Optical Bench System
+           ===================================================================== */
+        :root {
+            /* Surfaces (off-black optical bench — never pure #000000) */
+            --bench-bg: #11151c;
+            --surface: #171c26;
+            --surface-subtle: #1e2533;
+            --surface-hover: #252e3f;
+            --canvas-bg: #0f131a;
+
+            /* Ink & Text (all verified >= 4.5:1 on their rendered surfaces) */
+            --ink: #f1f5f9;
+            --ink-secondary: #cbd5e1;
+            --ink-muted: #94a3b8;
+            --ink-on-accent: #0b1220;
+
+            /* Structural Rules (hairlines — zero shadow/glow clutter) */
+            --rule: rgba(241, 245, 249, 0.11);
+            --rule-strong: rgba(241, 245, 249, 0.22);
+            --rule-subtle: rgba(241, 245, 249, 0.06);
+
+            /* Singular UI Accent (Optical Cyan-Sky) */
+            --accent: #38bdf8;
+            --accent-text: #7dd3fc;
+            --accent-hover: #56ccf9;
+            --accent-tint: rgba(56, 189, 248, 0.14);
+            --accent-border: rgba(56, 189, 248, 0.48);
+
+            /* Scientific Ray & Schematic Tokens */
+            --ray-incident: #fbbf24;
+            --ray-refracted: #34d399;
+            --ray-virtual: #94a3b8;
+            --optic-stroke: #38bdf8;
+            --optic-hatch: #7dd3fc;
+            --optic-lens-fill: rgba(56, 189, 248, 0.14);
+            --entity-object: #f87171;
+            --entity-image-real: #38bdf8;
+            --entity-image-virtual: #7dd3fc;
+            --canvas-axis: rgba(241, 245, 249, 0.34);
+            --canvas-grid: rgba(241, 245, 249, 0.05);
+            --canvas-point: #94a3b8;
+            --canvas-point-label: #cbd5e1;
+
+            /* Typography */
+            --font-sans: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+            /* 4px Spacing Scale */
+            --space-1: 4px;
+            --space-2: 8px;
+            --space-3: 12px;
+            --space-4: 16px;
+            --space-5: 20px;
+            --space-6: 24px;
+            --space-8: 32px;
+
+            /* Radii */
+            --radius-sm: 4px;
+            --radius-md: 6px;
+            --radius-lg: 8px;
+            --radius-xl: 12px;
+
+            /* Motion */
+            --dur-fast: 150ms;
+            --dur-med: 220ms;
+            --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+            /* Layout */
+            --container-max: 1400px;
+        }
+
+        /* =====================================================================
+           Base & Reset
+           ===================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            overflow-x: clip;
+            scroll-behavior: smooth;
+            scroll-padding-top: var(--space-6);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            overflow-x: clip;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bench-bg);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+
+        ::selection {
+            background-color: var(--accent-tint);
+            color: var(--ink);
+        }
+
+        h1, h2, h3, p {
+            margin: 0;
+        }
+
+        button, input {
+            font: inherit;
+            color: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        svg {
+            display: block;
+            flex-shrink: 0;
+        }
+
+        canvas {
+            touch-action: none;
+            display: block;
+        }
+
+        .tabular {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mono {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Skip link */
+        .skip-link {
+            position: absolute;
+            top: -100px;
+            inset-inline-start: var(--space-4);
+            z-index: 100;
+            padding: var(--space-3) var(--space-4);
+            background-color: var(--accent);
+            color: var(--ink-on-accent);
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .skip-link:focus-visible {
+            top: var(--space-4);
+            outline: 2px solid var(--ink);
+            outline-offset: 2px;
+        }
+
+        /* Instant Focus-Visible Ring */
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* Explicit GPU-Friendly Transitions + 0.96 Press Feedback */
+        .btn-press {
+            transition: transform var(--dur-fast) var(--ease-out),
+                        background-color var(--dur-fast) var(--ease-out),
+                        border-color var(--dur-fast) var(--ease-out),
+                        color var(--dur-fast) var(--ease-out);
+        }
+
+        .btn-press:not(:disabled):active {
+            transform: scale(0.96);
+        }
+
+        /* =====================================================================
+           Container & Header
+           ===================================================================== */
+        .container {
+            width: 100%;
+            max-width: var(--container-max);
+            margin-inline: auto;
+            padding-inline: max(var(--space-4), env(safe-area-inset-left));
+            padding-inline-end: max(var(--space-4), env(safe-area-inset-right));
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                padding-inline: max(var(--space-6), env(safe-area-inset-left));
+                padding-inline-end: max(var(--space-6), env(safe-area-inset-right));
+            }
+        }
+
+        .site-header {
+            background-color: var(--surface);
+            border-bottom: 1px solid var(--rule);
+            flex-shrink: 0;
+        }
+
+        .header-inner {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+            padding-block: var(--space-5);
+        }
+
+        @media (min-width: 768px) {
+            .header-inner {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+        }
+
+        .header-copy {
+            min-width: 0;
+        }
+
+        .title-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--space-3);
+            margin-bottom: var(--space-1);
+        }
+
+        .brand-mark {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-lg);
+            background-color: var(--accent-tint);
+            border: 1px solid var(--accent-border);
+            color: var(--accent);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-title {
+            font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+            color: var(--ink);
+            text-wrap: balance;
+            overflow-wrap: break-word;
+        }
+
+        .hero-desc {
+            font-size: 0.875rem;
+            line-height: 1.5;
+            color: var(--ink-muted);
+            text-wrap: pretty;
+        }
+
+        .header-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--space-2);
+            flex-shrink: 0;
+        }
+
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+            padding: var(--space-1) var(--space-3);
+            min-height: 32px;
+            border-radius: var(--radius-md);
+            background-color: var(--surface-subtle);
+            border: 1px solid var(--rule);
+            color: var(--ink-secondary);
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* =====================================================================
+           Main Workspace Grid
+           ===================================================================== */
+        .workspace {
+            flex: 1 0 auto;
+            padding-block: var(--space-6) var(--space-8);
+        }
+
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--space-6);
+            align-items: start;
+        }
+
+        @media (min-width: 1080px) {
+            .workspace-grid {
+                grid-template-columns: 344px minmax(0, 1fr);
+                align-items: stretch;
+            }
+        }
+
+        .controls-column {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-5);
+            min-width: 0;
+            overscroll-behavior: contain;
+        }
+
+        .panel {
+            background-color: var(--surface);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-xl);
+            padding: var(--space-5);
+            min-width: 0;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-2);
+            margin-bottom: var(--space-4);
+        }
+
+        .panel-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--ink);
+            line-height: 1.3;
+        }
+
+        /* Segmented Control (Mirrors / Lenses) */
+        .segmented-group {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--space-1);
+            padding: var(--space-1);
+            background-color: var(--bench-bg);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-lg);
+            margin-bottom: var(--space-4);
+        }
+
+        .segmented-btn {
+            min-height: 44px;
+            padding: 0 var(--space-3);
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+            border: 1px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .segmented-btn.active {
+            background-color: var(--accent-tint);
+            border-color: var(--accent-border);
+            color: var(--accent-text);
+        }
+
+        /* Optic Type Buttons (Concave / Convex) */
+        .type-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--space-2);
+        }
+
+        .type-btn {
+            min-height: 44px;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule);
+            background-color: var(--bench-bg);
+            color: var(--ink-secondary);
+            font-size: 0.875rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-2);
+        }
+
+        .type-btn.active {
+            background-color: var(--surface-subtle);
+            border-color: var(--accent);
+            color: var(--accent-text);
+        }
+
+        /* Slider & Numeric Input */
+        .position-panel {
+            display: flex;
+            flex-direction: column;
+            flex: 1 0 auto;
+        }
+
+        .readout-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-2);
+            margin-bottom: var(--space-3);
+        }
+
+        .u-readout-group {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .u-display-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: var(--space-1) var(--space-2);
+            border-radius: var(--radius-sm);
+            background-color: var(--accent-tint);
+            border: 1px solid var(--accent-border);
+            color: var(--accent-text);
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            min-width: 76px;
+            justify-content: center;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule);
+            background-color: var(--bench-bg);
+            color: var(--ink-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .slider-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+            margin-bottom: var(--space-5);
+        }
+
+        .range-slider {
+            width: 100%;
+            height: 44px;
+            margin: 0;
+            background: transparent;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+
+        .numeric-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 112px;
+            gap: var(--space-2);
+            align-items: center;
+        }
+
+        .numeric-label {
+            font-size: 0.8125rem;
+            color: var(--ink-muted);
+        }
+
+        .numeric-input {
+            width: 100%;
+            min-height: 44px;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule-strong);
+            background-color: var(--bench-bg);
+            color: var(--ink);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+            text-align: end;
+            /* 16px on mobile to prevent iOS Safari auto-zoom */
+            font-size: 1rem;
+            line-height: 1.25;
+            transition: border-color var(--dur-fast) var(--ease-out);
+        }
+
+        @media (min-width: 768px) {
+            .numeric-input {
+                font-size: 0.875rem;
+            }
+        }
+
+        .numeric-input:focus-visible {
+            border-color: var(--accent);
+            outline: 2px solid var(--accent);
+            outline-offset: 0;
+        }
+
+        .presets-heading {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--ink-secondary);
+            margin-bottom: var(--space-3);
+        }
+
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--space-2);
+        }
+
+        .preset-btn {
+            min-height: 44px;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--rule);
+            background-color: var(--bench-bg);
+            color: var(--ink-secondary);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-align: center;
+            line-height: 1.25;
+        }
+
+        .preset-btn.active {
+            background-color: var(--accent-tint);
+            border-color: var(--accent-border);
+            color: var(--accent-text);
+            font-weight: 600;
+        }
+
+        @media (hover: hover) {
+            .segmented-btn:not(.active):hover {
+                color: var(--ink);
+                background-color: var(--surface-subtle);
+            }
+            .type-btn:not(.active):hover {
+                border-color: var(--rule-strong);
+                background-color: var(--surface-subtle);
+                color: var(--ink);
+            }
+            .preset-btn:not(.active):hover {
+                border-color: var(--rule-strong);
+                background-color: var(--surface-subtle);
+                color: var(--ink);
+            }
+            .icon-btn:hover {
+                border-color: var(--accent-border);
+                background-color: var(--accent-tint);
+                color: var(--accent-text);
+            }
+        }
+
+        /* =====================================================================
+           Optical Bench Stage & Readouts
+           ===================================================================== */
+        .stage-column {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-5);
+            min-width: 0;
+        }
+
+        .stage-card {
+            background-color: var(--surface);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            flex: 1 0 auto;
+        }
+
+        .canvas-stage {
+            position: relative;
+            flex: 1 0 auto;
+            min-height: 320px;
+            background-color: var(--canvas-bg);
+        }
+
+        @media (min-width: 768px) {
+            .canvas-stage {
+                min-height: 440px;
+            }
+        }
+
+        .canvas-stage canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Dedicated Non-Overlapping Legend Strip */
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--space-3) var(--space-5);
+            padding: var(--space-3) var(--space-5);
+            background-color: var(--surface);
+            border-top: 1px solid var(--rule);
+            font-size: 0.75rem;
+            color: var(--ink-secondary);
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+            white-space: nowrap;
+        }
+
+        .legend-swatch {
+            width: 16px;
+            height: 2px;
+            border-radius: 1px;
+            flex-shrink: 0;
+        }
+
+        .swatch-incident { background-color: var(--ray-incident); }
+        .swatch-refracted { background-color: var(--ray-refracted); }
+        .swatch-virtual {
+            height: 0;
+            border-top: 2px dashed var(--ray-virtual);
+        }
+        .swatch-object { background-color: var(--entity-object); height: 3px; }
+        .swatch-image { background-color: var(--entity-image-real); height: 3px; }
+
+        /* Image Properties Telemetry Panel */
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--space-3);
+        }
+
+        @media (min-width: 640px) {
+            .telemetry-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .telemetry-card {
+            background-color: var(--bench-bg);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-1);
+            min-width: 0;
+        }
+
+        .telemetry-label {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--ink-muted);
+        }
+
+        .telemetry-value {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: var(--ink);
+            line-height: 1.4;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: break-word;
+        }
+
+        .telemetry-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: var(--space-3);
+            margin-top: var(--space-3);
+        }
+
+        .metric-pill {
+            background-color: var(--bench-bg);
+            border: 1px solid var(--rule);
+            border-radius: var(--radius-lg);
+            padding: var(--space-3) var(--space-4);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .metric-val {
+            font-family: var(--font-mono);
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: var(--accent-text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (max-width: 520px) {
+            .telemetry-metrics {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        /* Reduced Motion */
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+            .btn-press {
+                transition: none;
+            }
+            .btn-press:not(:disabled):active {
+                transform: none;
+            }
+        }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-200 font-sans selection:bg-sky-500/30 min-h-screen flex flex-col p-4 md:p-6">
+<body>
+    <a href="#main-lab" class="skip-link">Skip to optics simulator</a>
 
-    <header class="mb-6 border-b border-slate-800 pb-4">
-        <h1 class="text-2xl md:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400 flex items-center gap-3">
-            <svg class="w-7 h-7 md:w-8 md:h-8 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-            ScienceLab: Light Optics
-        </h1>
-        <p class="text-slate-400 mt-2 text-sm">High-Resolution Interactive Ray Diagrams based on NCERT Class 10 Science</p>
+    <!-- Polite live region for state announcements -->
+    <div id="status-live" role="status" aria-live="polite" class="sr-only"></div>
+
+    <!-- Header -->
+    <header class="site-header">
+        <div class="container header-inner">
+            <div class="header-copy">
+                <div class="title-row">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9.663 17h4.673"/>
+                            <path d="M12 3v1"/>
+                            <path d="M18.364 5.636l-.707.707"/>
+                            <path d="M21 12h-1"/>
+                            <path d="M4 12H3"/>
+                            <path d="M6.343 6.343l-.707-.707"/>
+                            <path d="M8.464 15.536a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547Z"/>
+                        </svg>
+                    </span>
+                    <h1 class="hero-title">ScienceLab: Light Optics</h1>
+                </div>
+                <p class="hero-desc">High-resolution interactive ray diagrams based on NCERT Class 10 Science.</p>
+            </div>
+
+            <div class="header-meta">
+                <span class="meta-chip" id="formula-chip">1/f = 1/v + 1/u</span>
+                <span class="meta-chip">|f| = 100 px</span>
+            </div>
+        </div>
     </header>
 
-    <main class="flex-grow flex flex-col xl:flex-row gap-6">
-        
-        <!-- Left/Top Panel: Controls -->
-        <div class="w-full xl:w-80 flex flex-col gap-6 shrink-0">
-            
-            <!-- Optic Selection -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg">
-                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Configuration</h2>
-                
-                <div class="flex bg-slate-950 rounded-lg p-1 mb-4 border border-slate-800">
-                    <button id="mode-mirror" class="btn-transition flex-1 py-2 text-sm font-medium rounded-md bg-indigo-500/20 text-indigo-300" onclick="setOpticMode('mirror')">
-                        Mirrors
-                    </button>
-                    <button id="mode-lens" class="btn-transition flex-1 py-2 text-sm font-medium rounded-md text-slate-400 hover:text-slate-200" onclick="setOpticMode('lens')">
-                        Lenses
-                    </button>
-                </div>
+    <!-- Main Simulator Workspace -->
+    <main id="main-lab" class="workspace">
+        <div class="container workspace-grid">
 
-                <div class="flex gap-3">
-                    <button id="type-concave" class="btn-transition flex-1 py-3 px-4 rounded-lg border text-sm font-medium bg-slate-800 border-sky-500 text-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.15)]" onclick="setOpticType('concave')">
-                        Concave
-                    </button>
-                    <button id="type-convex" class="btn-transition flex-1 py-3 px-4 rounded-lg border text-sm font-medium bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-600" onclick="setOpticType('convex')">
-                        Convex
-                    </button>
-                </div>
-            </div>
-
-            <!-- Object Position Slider -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex-grow flex flex-col">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Object Position (u)</h2>
-                    <span id="u-display" class="text-sky-400 font-mono text-sm">-300 px</span>
-                </div>
-                
-                <input 
-                    type="range" id="u-slider" min="-500" max="-10" step="1" value="-300" 
-                    class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-500 mb-6"
-                    oninput="setU(parseInt(this.value))"
-                />
-
-                <h3 class="text-xs font-medium text-slate-500 mb-3">NCERT Standard Positions</h3>
-                <div id="presets-container" class="grid grid-cols-2 gap-2">
-                    <!-- Presets injected via JS -->
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Right/Main Panel: Canvas & Data -->
-        <div class="flex-grow flex flex-col gap-6 min-w-0">
-            
-            <!-- Canvas Container -->
-            <!-- FIX: Removed p-1, added flex-1 and made the canvas strictly absolute so it matches parent bounds without pushing them out -->
-            <div id="canvas-container" class="bg-slate-900 border border-slate-800 rounded-xl shadow-lg overflow-hidden relative flex-1 min-h-[300px] md:min-h-[450px]">
-                <canvas id="optics-canvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
-                
-                <!-- Legend overlays -->
-                <div class="absolute top-4 left-4 bg-slate-950/80 backdrop-blur border border-slate-800 rounded-md p-3 text-xs flex flex-col gap-2 pointer-events-none">
-                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 bg-[#fde047]"></div><span class="text-slate-300">Incident Ray</span></div>
-                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 bg-[#4ade80]"></div><span class="text-slate-300">Reflected/Refracted Ray</span></div>
-                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 border-t border-dashed border-[#94a3b8]"></div><span class="text-slate-300">Virtual Ray</span></div>
-                    <div class="flex items-center gap-2 mt-1 pt-1 border-t border-slate-800"><div class="w-4 h-0.5 bg-[#f87171]"></div><span class="text-slate-300">Object</span></div>
-                    <div class="flex items-center gap-2"><div class="w-4 h-0.5 bg-[#c084fc]"></div><span class="text-slate-300">Image</span></div>
-                </div>
-            </div>
-
-            <!-- Data Panel -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-lg">
-                <h2 class="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-                    <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    Image Properties
-                </h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
-                        <span class="block text-xs text-slate-500 uppercase tracking-wider mb-1">Position (v)</span>
-                        <span id="pos-display" class="text-slate-200 font-medium text-sm md:text-base">-</span>
+            <!-- Left Column: Controls -->
+            <section class="controls-column" aria-label="Optical bench controls">
+                <!-- Optic Selection -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title" id="config-heading">Optic configuration</h2>
                     </div>
-                    <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
-                        <span class="block text-xs text-slate-500 uppercase tracking-wider mb-1">Nature & Size</span>
-                        <span id="nature-display" class="text-slate-200 font-medium text-sm md:text-base">-</span>
+
+                    <div class="segmented-group" role="group" aria-label="Optical element category">
+                        <button type="button" id="mode-mirror" aria-pressed="true" class="segmented-btn btn-press active" onclick="setOpticMode('mirror')">
+                            Mirrors
+                        </button>
+                        <button type="button" id="mode-lens" aria-pressed="false" class="segmented-btn btn-press" onclick="setOpticMode('lens')">
+                            Lenses
+                        </button>
+                    </div>
+
+                    <div class="type-grid" role="group" aria-label="Surface curvature">
+                        <button type="button" id="type-concave" aria-pressed="true" class="type-btn btn-press active" onclick="setOpticType('concave')">
+                            Concave
+                        </button>
+                        <button type="button" id="type-convex" aria-pressed="false" class="type-btn btn-press" onclick="setOpticType('convex')">
+                            Convex
+                        </button>
                     </div>
                 </div>
-            </div>
 
+                <!-- Object Position Slider & Presets -->
+                <div class="panel position-panel">
+                    <div class="readout-row">
+                        <label for="u-slider" class="panel-title">Object position (u)</label>
+                        <div class="u-readout-group">
+                            <span id="u-display" class="u-display-badge">-300 px</span>
+                            <button type="button" class="icon-btn btn-press" onclick="resetPosition()" aria-label="Reset object position to -300 pixels">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                                    <path d="M3 3v5h5"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="slider-wrap">
+                        <input
+                            type="range"
+                            id="u-slider"
+                            min="-500"
+                            max="-10"
+                            step="1"
+                            value="-300"
+                            class="range-slider"
+                            aria-valuetext="-300 pixels"
+                            oninput="setU(parseInt(this.value, 10))"
+                        >
+
+                        <div class="numeric-row">
+                            <label for="u-input" class="numeric-label">Exact distance (px)</label>
+                            <input
+                                type="number"
+                                id="u-input"
+                                min="-500"
+                                max="-10"
+                                step="1"
+                                value="-300"
+                                inputmode="numeric"
+                                class="numeric-input"
+                                oninput="handleNumericU(this.value)"
+                            >
+                        </div>
+                    </div>
+
+                    <h3 class="presets-heading" id="presets-heading">NCERT standard positions</h3>
+                    <div id="presets-container" class="presets-grid" role="group" aria-labelledby="presets-heading">
+                        <!-- Presets injected via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Canvas & Telemetry -->
+            <section class="stage-column" aria-label="Ray diagram and image telemetry">
+                <div class="stage-card">
+                    <div id="canvas-container" class="canvas-stage">
+                        <canvas id="optics-canvas" role="img" aria-label="Interactive ray diagram for concave mirror"></canvas>
+                    </div>
+
+                    <!-- Dedicated Legend Strip (never collides with rays) -->
+                    <div class="legend-bar" aria-label="Ray diagram legend">
+                        <span class="legend-item"><span class="legend-swatch swatch-incident" aria-hidden="true"></span>Incident ray</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-refracted" aria-hidden="true"></span>Reflected / refracted ray</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-virtual" aria-hidden="true"></span>Virtual ray</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-object" aria-hidden="true"></span>Object</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-image" aria-hidden="true"></span>Image</span>
+                    </div>
+                </div>
+
+                <!-- Image Properties Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">Image properties</h2>
+                    </div>
+
+                    <div class="telemetry-grid">
+                        <div class="telemetry-card">
+                            <span class="telemetry-label">Position (v)</span>
+                            <span id="pos-display" class="telemetry-value">-</span>
+                        </div>
+                        <div class="telemetry-card">
+                            <span class="telemetry-label">Nature and size</span>
+                            <span id="nature-display" class="telemetry-value">-</span>
+                        </div>
+                    </div>
+
+                    <div class="telemetry-metrics">
+                        <div class="metric-pill">
+                            <span class="telemetry-label">Focal length (f)</span>
+                            <span id="f-display" class="metric-val">-100 px</span>
+                        </div>
+                        <div class="metric-pill">
+                            <span class="telemetry-label">Image distance (v)</span>
+                            <span id="v-metric-display" class="metric-val">-150.0 px</span>
+                        </div>
+                        <div class="metric-pill">
+                            <span class="telemetry-label">Magnification (m)</span>
+                            <span id="m-display" class="metric-val">-0.50×</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
-
     </main>
 
     <script>
@@ -127,7 +927,7 @@
                 { label: 'At C', u: -200 },
                 { label: 'Between C & F', u: -150 },
                 { label: 'At F', u: -100 },
-                { label: 'Between F & P', u: -50 },
+                { label: 'Between F & P', u: -50 }
             ],
             LENS: [
                 { label: 'At Infinity', u: -500 },
@@ -135,7 +935,7 @@
                 { label: 'At 2F₁', u: -200 },
                 { label: 'Between 2F₁ & F₁', u: -150 },
                 { label: 'At F₁', u: -100 },
-                { label: 'Between F₁ & O', u: -50 },
+                { label: 'Between F₁ & O', u: -50 }
             ]
         };
 
@@ -144,28 +944,87 @@
         const container = document.getElementById('canvas-container');
         const uDisplay = document.getElementById('u-display');
         const uSlider = document.getElementById('u-slider');
+        const uInput = document.getElementById('u-input');
         const posDisplay = document.getElementById('pos-display');
         const natureDisplay = document.getElementById('nature-display');
+        const fDisplay = document.getElementById('f-display');
+        const vMetricDisplay = document.getElementById('v-metric-display');
+        const mDisplay = document.getElementById('m-display');
+        const formulaChip = document.getElementById('formula-chip');
         const presetsContainer = document.getElementById('presets-container');
+        const statusLive = document.getElementById('status-live');
+
+        function announceStatus(message) {
+            statusLive.textContent = '';
+            requestAnimationFrame(() => {
+                statusLive.textContent = message;
+            });
+        }
+
+        function getThemeTokens() {
+            const styles = getComputedStyle(document.documentElement);
+            const read = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+            return {
+                rayIncident: read('--ray-incident', '#fbbf24'),
+                rayRefracted: read('--ray-refracted', '#34d399'),
+                rayVirtual: read('--ray-virtual', '#94a3b8'),
+                opticStroke: read('--optic-stroke', '#38bdf8'),
+                opticHatch: read('--optic-hatch', '#7dd3fc'),
+                opticLensFill: read('--optic-lens-fill', 'rgba(56, 189, 248, 0.14)'),
+                entityObject: read('--entity-object', '#f87171'),
+                entityImageReal: read('--entity-image-real', '#38bdf8'),
+                entityImageVirtual: read('--entity-image-virtual', '#7dd3fc'),
+                axis: read('--canvas-axis', 'rgba(241, 245, 249, 0.34)'),
+                grid: read('--canvas-grid', 'rgba(241, 245, 249, 0.05)'),
+                point: read('--canvas-point', '#94a3b8'),
+                pointLabel: read('--canvas-point-label', '#cbd5e1'),
+                fontSans: read('--font-sans', 'sans-serif'),
+                fontMono: read('--font-mono', 'monospace')
+            };
+        }
 
         // --- Interaction functions ---
         function setOpticMode(mode) {
             opticMode = mode;
             updateUI();
             render();
+            announceStatus(`Switched to ${opticType} ${opticMode}.`);
         }
 
         function setOpticType(type) {
             opticType = type;
             updateUI();
             render();
+            announceStatus(`Switched to ${opticType} ${opticMode}.`);
         }
 
         function setU(val) {
-            u = val;
-            uSlider.value = u;
+            if (!Number.isFinite(val)) return;
+            const clamped = Math.max(-500, Math.min(-10, Math.round(val)));
+            u = clamped;
+            uSlider.value = String(u);
+            if (document.activeElement !== uInput) {
+                uInput.value = String(u);
+            }
             updateUI();
             render();
+        }
+
+        function handleNumericU(raw) {
+            const parsed = Number(raw);
+            if (!Number.isFinite(parsed)) return;
+            if (parsed >= -500 && parsed <= -10) {
+                u = Math.round(parsed);
+                uSlider.value = String(u);
+                updateUI();
+                render();
+            }
+        }
+
+        function resetPosition() {
+            setU(-300);
+            uInput.value = '-300';
+            announceStatus('Object position reset to -300 pixels.');
         }
 
         // --- Physics Calculations ---
@@ -178,18 +1037,26 @@
                 else if (opticMode === 'mirror' && opticType === 'convex') { v = FOCAL_LENGTH; m = 0; }
                 else if (opticMode === 'lens' && opticType === 'convex') { v = FOCAL_LENGTH; m = 0; }
                 else if (opticMode === 'lens' && opticType === 'concave') { v = -FOCAL_LENGTH; m = 0; }
-                return { u, v, m, f: (opticType === 'concave' && opticMode === 'mirror') || (opticType === 'concave' && opticMode === 'lens') ? -FOCAL_LENGTH : FOCAL_LENGTH, isInfinity: true };
+                return {
+                    u,
+                    v,
+                    m,
+                    f: (opticType === 'concave' && opticMode === 'mirror') || (opticType === 'concave' && opticMode === 'lens')
+                        ? -FOCAL_LENGTH
+                        : FOCAL_LENGTH,
+                    isInfinity: true
+                };
             }
 
             if (opticMode === 'mirror') {
                 f = opticType === 'concave' ? -FOCAL_LENGTH : FOCAL_LENGTH;
                 if (Math.abs(u - f) < 0.1) {
                     isInfinity = true;
-                    v = u > f ? 10000 : -10000; 
+                    v = u > f ? 10000 : -10000;
                     m = 100;
                 } else {
                     v = (u * f) / (u - f);
-                    m = -v / u; 
+                    m = -v / u;
                 }
             } else {
                 f = opticType === 'convex' ? FOCAL_LENGTH : -FOCAL_LENGTH;
@@ -209,80 +1076,101 @@
         function updateUI() {
             const modeMirror = document.getElementById('mode-mirror');
             const modeLens = document.getElementById('mode-lens');
-            if(opticMode === 'mirror') {
-                modeMirror.className = "btn-transition flex-1 py-2 text-sm font-medium rounded-md bg-indigo-500/20 text-indigo-300";
-                modeLens.className = "btn-transition flex-1 py-2 text-sm font-medium rounded-md text-slate-400 hover:text-slate-200 bg-transparent";
-            } else {
-                modeLens.className = "btn-transition flex-1 py-2 text-sm font-medium rounded-md bg-sky-500/20 text-sky-300";
-                modeMirror.className = "btn-transition flex-1 py-2 text-sm font-medium rounded-md text-slate-400 hover:text-slate-200 bg-transparent";
-            }
+            modeMirror.classList.toggle('active', opticMode === 'mirror');
+            modeMirror.setAttribute('aria-pressed', String(opticMode === 'mirror'));
+            modeLens.classList.toggle('active', opticMode === 'lens');
+            modeLens.setAttribute('aria-pressed', String(opticMode === 'lens'));
 
             const typeConcave = document.getElementById('type-concave');
             const typeConvex = document.getElementById('type-convex');
-            const activeTypeClass = "btn-transition flex-1 py-3 px-4 rounded-lg border text-sm font-medium bg-slate-800 border-sky-500 text-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.15)]";
-            const inactiveTypeClass = "btn-transition flex-1 py-3 px-4 rounded-lg border text-sm font-medium bg-slate-950 border-slate-800 text-slate-500 hover:border-slate-600";
-            
-            typeConcave.className = opticType === 'concave' ? activeTypeClass : inactiveTypeClass;
-            typeConvex.className = opticType === 'convex' ? activeTypeClass : inactiveTypeClass;
+            typeConcave.classList.toggle('active', opticType === 'concave');
+            typeConcave.setAttribute('aria-pressed', String(opticType === 'concave'));
+            typeConvex.classList.toggle('active', opticType === 'convex');
+            typeConvex.setAttribute('aria-pressed', String(opticType === 'convex'));
 
-            uDisplay.textContent = u > -490 ? `${u} px` : '-∞';
+            formulaChip.textContent = opticMode === 'mirror' ? '1/f = 1/v + 1/u' : '1/f = 1/v − 1/u';
+
+            const uLabel = u > -490 ? `${u} px` : '−∞';
+            uDisplay.textContent = uLabel;
+            uSlider.setAttribute('aria-valuetext', u > -490 ? `${u} pixels` : 'At infinity');
 
             const presets = opticMode === 'mirror' ? POSITIONS.MIRROR : POSITIONS.LENS;
             presetsContainer.innerHTML = presets.map(preset => {
                 const isActive = u === preset.u || (preset.u === -500 && u <= -490);
-                const activeClass = "bg-sky-500/10 border-sky-500/50 text-sky-300";
-                const inactiveClass = "bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200";
-                return `<button onclick="setU(${preset.u})" class="text-xs py-2 px-2 rounded border transition-colors ${isActive ? activeClass : inactiveClass}">${preset.label}</button>`;
+                return `<button type="button" onclick="setU(${preset.u})" aria-pressed="${isActive}" class="preset-btn btn-press${isActive ? ' active' : ''}">${preset.label}</button>`;
             }).join('');
 
             const imgProps = calculateImage();
-            
-            let natureTxt = "";
-            if (imgProps.isInfinity && imgProps.u > -490) natureTxt = "Highly Enlarged, Real & Inverted (at ∞)";
-            else if (imgProps.u <= -490) {
-                if (opticMode === 'mirror' && opticType === 'concave') natureTxt = "Real & Inverted, Point-sized";
-                else if (opticMode === 'lens' && opticType === 'convex') natureTxt = "Real & Inverted, Point-sized";
-                else natureTxt = "Virtual & Erect, Point-sized";
+
+            let natureTxt = '';
+            if (imgProps.isInfinity && imgProps.u > -490) {
+                natureTxt = 'Highly enlarged, real & inverted (at ∞)';
+            } else if (imgProps.u <= -490) {
+                if (opticMode === 'mirror' && opticType === 'concave') natureTxt = 'Real & inverted, point-sized';
+                else if (opticMode === 'lens' && opticType === 'convex') natureTxt = 'Real & inverted, point-sized';
+                else natureTxt = 'Virtual & erect, point-sized';
             } else {
                 const isVirtual = (opticMode === 'mirror' && imgProps.v > 0) || (opticMode === 'lens' && imgProps.v < 0);
-                const size = Math.abs(imgProps.m) > 1.05 ? 'Enlarged' : Math.abs(imgProps.m) < 0.95 ? 'Diminished' : 'Same Size';
-                natureTxt = `${isVirtual ? 'Virtual & Erect' : 'Real & Inverted'}, ${size} (m = ${imgProps.m.toFixed(2)})`;
+                const size = Math.abs(imgProps.m) > 1.05 ? 'Enlarged' : Math.abs(imgProps.m) < 0.95 ? 'Diminished' : 'Same size';
+                natureTxt = `${isVirtual ? 'Virtual & erect' : 'Real & inverted'}, ${size} (m = ${imgProps.m.toFixed(2)})`;
             }
             natureDisplay.textContent = natureTxt;
 
-            let posTxt = "";
-            if (imgProps.isInfinity && imgProps.u > -490) posTxt = "At Infinity";
-            else if (imgProps.u <= -490) {
-                posTxt = opticMode === 'mirror' 
-                    ? (opticType === 'concave' ? "At F (in front)" : "At F (behind mirror)") 
-                    : (opticType === 'convex' ? "At F₂ (opposite side)" : "At F₁ (same side)");
+            let posTxt = '';
+            if (imgProps.isInfinity && imgProps.u > -490) {
+                posTxt = 'At Infinity';
+            } else if (imgProps.u <= -490) {
+                posTxt = opticMode === 'mirror'
+                    ? (opticType === 'concave' ? 'At F (in front of mirror)' : 'At F (behind mirror)')
+                    : (opticType === 'convex' ? 'At F₂ (opposite side)' : 'At F₁ (same side)');
             } else {
                 const v = imgProps.v;
-                let side = opticMode === 'mirror' ? (v < 0 ? "in front of mirror" : "behind mirror") : (v > 0 ? "opposite side of lens" : "same side as object");
-                let posDesc = "";
+                const side = opticMode === 'mirror'
+                    ? (v < 0 ? 'in front of mirror' : 'behind mirror')
+                    : (v > 0 ? 'opposite side of lens' : 'same side as object');
+                let posDesc = '';
                 const absV = Math.abs(v);
-                if (absV === FOCAL_LENGTH) posDesc = "At Focus (F)";
-                else if (absV === FOCAL_LENGTH * 2) posDesc = opticMode === 'mirror' ? "At Center of Curvature (C)" : "At 2F";
-                else if (absV > FOCAL_LENGTH * 2) posDesc = opticMode === 'mirror' ? "Beyond C" : "Beyond 2F";
-                else if (absV > FOCAL_LENGTH && absV < FOCAL_LENGTH * 2) posDesc = opticMode === 'mirror' ? "Between C and F" : "Between F and 2F";
-                else if (absV < FOCAL_LENGTH) posDesc = opticMode === 'mirror' ? "Between Pole and F" : "Between Optical Center and F";
+                if (Math.abs(absV - FOCAL_LENGTH) < 0.05) posDesc = 'At Focus (F)';
+                else if (Math.abs(absV - FOCAL_LENGTH * 2) < 0.05) posDesc = opticMode === 'mirror' ? 'At Center of Curvature (C)' : 'At 2F';
+                else if (absV > FOCAL_LENGTH * 2) posDesc = opticMode === 'mirror' ? 'Beyond C' : 'Beyond 2F';
+                else if (absV > FOCAL_LENGTH && absV < FOCAL_LENGTH * 2) posDesc = opticMode === 'mirror' ? 'Between C and F' : 'Between F and 2F';
+                else posDesc = opticMode === 'mirror' ? 'Between Pole and F' : 'Between Optical Center and F';
                 posTxt = `${posDesc} (${Math.abs(v).toFixed(1)} px, ${side})`;
             }
             posDisplay.textContent = posTxt;
+
+            // Live Numeric Telemetry Pills
+            fDisplay.textContent = `${imgProps.f > 0 ? '+' : ''}${imgProps.f} px`;
+            if (imgProps.isInfinity && imgProps.u > -490) {
+                vMetricDisplay.textContent = '∞';
+                mDisplay.textContent = '∞';
+            } else if (imgProps.u <= -490) {
+                vMetricDisplay.textContent = `${imgProps.v > 0 ? '+' : ''}${imgProps.v.toFixed(1)} px`;
+                mDisplay.textContent = '0.00×';
+            } else {
+                vMetricDisplay.textContent = `${imgProps.v > 0 ? '+' : ''}${imgProps.v.toFixed(1)} px`;
+                mDisplay.textContent = `${imgProps.m > 0 ? '+' : ''}${imgProps.m.toFixed(2)}×`;
+            }
+
+            canvas.setAttribute(
+                'aria-label',
+                `${opticType} ${opticMode} ray diagram. Object at ${uLabel}. Image ${posTxt}. ${natureTxt}.`
+            );
         }
 
         // --- Drawing Logic ---
         function render() {
             const imgProps = calculateImage();
             const ctx = canvas.getContext('2d');
-            
-            // FIX: Read explicitly from the absolute bounds of the canvas, don't set inline styles
+            const theme = getThemeTokens();
+
             const logicalWidth = canvas.clientWidth;
             const logicalHeight = canvas.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
+            if (logicalWidth <= 0 || logicalHeight <= 0) return;
 
-            canvas.width = logicalWidth * dpr;
-            canvas.height = logicalHeight * dpr;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(logicalWidth * dpr);
+            canvas.height = Math.round(logicalHeight * dpr);
 
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -302,6 +1190,25 @@
                 ctx.setLineDash([]);
             };
 
+            // Subtle optical bench coordinate grid (50px intervals)
+            const gridStep = 50;
+            const halfW = logicalWidth / 2;
+            const halfH = logicalHeight / 2;
+            ctx.beginPath();
+            ctx.strokeStyle = theme.grid;
+            ctx.lineWidth = 1;
+            for (let gx = -Math.floor(halfW / gridStep) * gridStep; gx <= halfW; gx += gridStep) {
+                if (gx === 0) continue;
+                ctx.moveTo(gx, -halfH);
+                ctx.lineTo(gx, halfH);
+            }
+            for (let gy = -Math.floor(halfH / gridStep) * gridStep; gy <= halfH; gy += gridStep) {
+                if (gy === 0) continue;
+                ctx.moveTo(-halfW, gy);
+                ctx.lineTo(halfW, gy);
+            }
+            ctx.stroke();
+
             const drawHighQualityArrow = (x, y, h, color, isDashed = false) => {
                 // Point-sized image handling
                 if (Math.abs(h) < 2 && imgProps.isInfinity && imgProps.u <= -490) {
@@ -312,14 +1219,14 @@
                     return;
                 }
 
-                drawLine(x, 0, x, h, color, 3.5, isDashed);
-                
+                drawLine(x, 0, x, h, color, 3, isDashed);
+
                 ctx.beginPath();
                 ctx.fillStyle = color;
                 ctx.moveTo(x, h);
-                const dir = h > 0 ? -1 : 1; 
-                const arrowWidth = 7;
-                const arrowLength = 12;
+                const dir = h > 0 ? -1 : 1;
+                const arrowWidth = 6.5;
+                const arrowLength = 11;
                 ctx.lineTo(x - arrowWidth, h + dir * arrowLength);
                 ctx.lineTo(x + arrowWidth, h + dir * arrowLength);
                 ctx.closePath();
@@ -329,13 +1236,13 @@
             const drawPoint = (x, label, isBelow = true) => {
                 ctx.beginPath();
                 ctx.arc(x, 0, 3.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#64748b'; 
+                ctx.fillStyle = theme.point;
                 ctx.fill();
-                
+
                 ctx.save();
-                ctx.scale(1, -1); 
-                ctx.font = '600 14px system-ui, sans-serif';
-                ctx.fillStyle = '#94a3b8'; 
+                ctx.scale(1, -1);
+                ctx.font = `600 12px ${theme.fontMono}`;
+                ctx.fillStyle = theme.pointLabel;
                 ctx.textAlign = 'center';
                 ctx.fillText(label, x, isBelow ? 22 : -12);
                 ctx.restore();
@@ -345,17 +1252,17 @@
                 const dx = x2 - x1;
                 const dy = y2 - y1;
                 const angle = Math.atan2(dy, dx);
-                const midX = x1 + dx * 0.55; 
+                const midX = x1 + dx * 0.55;
                 const midY = y1 + dy * 0.55;
-                
+
                 ctx.save();
                 ctx.translate(midX, midY);
                 ctx.rotate(angle);
                 ctx.beginPath();
                 ctx.moveTo(3, 0);
-                ctx.lineTo(-7, -5);
+                ctx.lineTo(-7, -4.5);
                 ctx.lineTo(-5, 0);
-                ctx.lineTo(-7, 5);
+                ctx.lineTo(-7, 4.5);
                 ctx.closePath();
                 ctx.fillStyle = color;
                 ctx.fill();
@@ -363,33 +1270,39 @@
             };
 
             // 1. Draw Principal Axis
-            drawLine(-logicalWidth/2, 0, logicalWidth/2, 0, '#334155', 1.5); 
+            drawLine(-halfW, 0, halfW, 0, theme.axis, 1.5);
 
-            // 2. Draw Optic & Points
+            // 2. Draw Optic & Reference Points
             ctx.beginPath();
-            ctx.strokeStyle = '#38bdf8'; 
-            ctx.lineWidth = 4;
+            ctx.strokeStyle = theme.opticStroke;
+            ctx.lineWidth = 3.5;
             ctx.lineCap = 'round';
 
             if (opticMode === 'mirror') {
                 drawPoint(0, 'P', true);
                 if (opticType === 'concave') {
+                    ctx.beginPath();
+                    ctx.strokeStyle = theme.opticStroke;
+                    ctx.lineWidth = 3.5;
                     ctx.arc(100, 0, 104, Math.PI - 0.5, Math.PI + 0.5);
                     ctx.stroke();
-                    for(let a = Math.PI - 0.45; a <= Math.PI + 0.45; a+=0.08) {
-                        let px = 100 + 104 * Math.cos(a);
-                        let py = 104 * Math.sin(a);
-                        drawLine(px, py, px + 8, py + (a > Math.PI ? -2 : 2), '#0ea5e9', 1.5);
+                    for (let a = Math.PI - 0.45; a <= Math.PI + 0.45; a += 0.08) {
+                        const px = 100 + 104 * Math.cos(a);
+                        const py = 104 * Math.sin(a);
+                        drawLine(px, py, px + 8, py + (a > Math.PI ? -2 : 2), theme.opticHatch, 1.25);
                     }
                     drawPoint(-FOCAL_LENGTH, 'F');
                     drawPoint(-FOCAL_LENGTH * 2, 'C');
                 } else {
+                    ctx.beginPath();
+                    ctx.strokeStyle = theme.opticStroke;
+                    ctx.lineWidth = 3.5;
                     ctx.arc(-100, 0, 104, -0.5, 0.5);
                     ctx.stroke();
-                    for(let a = -0.45; a <= 0.45; a+=0.08) {
-                        let px = -100 + 104 * Math.cos(a);
-                        let py = 104 * Math.sin(a);
-                        drawLine(px, py, px + 8, py + (a > 0 ? 2 : -2), '#0ea5e9', 1.5);
+                    for (let a = -0.45; a <= 0.45; a += 0.08) {
+                        const px = -100 + 104 * Math.cos(a);
+                        const py = 104 * Math.sin(a);
+                        drawLine(px, py, px + 8, py + (a > 0 ? 2 : -2), theme.opticHatch, 1.25);
                     }
                     drawPoint(FOCAL_LENGTH, 'F');
                     drawPoint(FOCAL_LENGTH * 2, 'C');
@@ -401,12 +1314,14 @@
                 drawPoint(FOCAL_LENGTH, 'F₂');
                 drawPoint(FOCAL_LENGTH * 2, '2F₂');
 
+                ctx.strokeStyle = theme.opticStroke;
+                ctx.lineWidth = 2.5;
                 if (opticType === 'convex') {
                     ctx.beginPath();
                     ctx.moveTo(0, 120);
                     ctx.quadraticCurveTo(25, 0, 0, -120);
                     ctx.quadraticCurveTo(-25, 0, 0, 120);
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+                    ctx.fillStyle = theme.opticLensFill;
                     ctx.fill();
                     ctx.stroke();
                 } else {
@@ -416,7 +1331,7 @@
                     ctx.lineTo(15, -120);
                     ctx.quadraticCurveTo(-10, 0, 15, 120);
                     ctx.closePath();
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+                    ctx.fillStyle = theme.opticLensFill;
                     ctx.fill();
                     ctx.stroke();
                 }
@@ -424,153 +1339,161 @@
 
             // 3. Draw Object
             if (imgProps.u > -490) {
-                drawHighQualityArrow(imgProps.u, 0, OBJECT_HEIGHT, '#f87171'); 
+                drawHighQualityArrow(imgProps.u, 0, OBJECT_HEIGHT, theme.entityObject);
             }
 
             // 4. Draw Rays
             const h = OBJECT_HEIGHT;
             const { f, v, m, isInfinity } = imgProps;
-            const rayColor = '#fde047'; // yellow-300
-            const refrColor = '#4ade80'; // green-400
-            const virtColor = '#94a3b8'; // slate-400
+            const rayColor = theme.rayIncident;
+            const refrColor = theme.rayRefracted;
+            const virtColor = theme.rayVirtual;
 
             if (imgProps.u <= -490) {
                 // Rays from Infinity (Object at ∞)
-                drawLine(-logicalWidth/2, h, 0, h, rayColor);
-                drawLine(-logicalWidth/2, -h, 0, -h, rayColor);
-                drawRayArrowhead(-logicalWidth/2, h, 0, h, rayColor);
-                drawRayArrowhead(-logicalWidth/2, -h, 0, -h, rayColor);
+                drawLine(-halfW, h, 0, h, rayColor);
+                drawLine(-halfW, -h, 0, -h, rayColor);
+                drawRayArrowhead(-halfW, h, 0, h, rayColor);
+                drawRayArrowhead(-halfW, -h, 0, -h, rayColor);
 
                 if (opticMode === 'mirror' && opticType === 'concave') {
-                    drawLine(0, h, f, 0, refrColor); drawLine(f, 0, f - logicalWidth, -h*(logicalWidth/Math.abs(f)), refrColor);
-                    drawLine(0, -h, f, 0, refrColor); drawLine(f, 0, f - logicalWidth, h*(logicalWidth/Math.abs(f)), refrColor);
+                    drawLine(0, h, f, 0, refrColor);
+                    drawLine(f, 0, f - logicalWidth, -h * (logicalWidth / Math.abs(f)), refrColor);
+                    drawLine(0, -h, f, 0, refrColor);
+                    drawLine(f, 0, f - logicalWidth, h * (logicalWidth / Math.abs(f)), refrColor);
                 } else if (opticMode === 'mirror' && opticType === 'convex') {
-                    drawLine(0, h, -logicalWidth, h + h*(logicalWidth/Math.abs(f)), refrColor); drawLine(0, h, f, 0, virtColor, 1.5, true);
-                    drawLine(0, -h, -logicalWidth, -h - h*(logicalWidth/Math.abs(f)), refrColor); drawLine(0, -h, f, 0, virtColor, 1.5, true);
+                    drawLine(0, h, -logicalWidth, h + h * (logicalWidth / Math.abs(f)), refrColor);
+                    drawLine(0, h, f, 0, virtColor, 1.5, true);
+                    drawLine(0, -h, -logicalWidth, -h - h * (logicalWidth / Math.abs(f)), refrColor);
+                    drawLine(0, -h, f, 0, virtColor, 1.5, true);
                 } else if (opticMode === 'lens' && opticType === 'convex') {
-                    drawLine(0, h, f, 0, refrColor); drawLine(f, 0, logicalWidth, -h*(logicalWidth/f - 1), refrColor);
-                    drawLine(0, -h, f, 0, refrColor); drawLine(f, 0, logicalWidth, h*(logicalWidth/f - 1), refrColor);
+                    drawLine(0, h, f, 0, refrColor);
+                    drawLine(f, 0, logicalWidth, -h * (logicalWidth / f - 1), refrColor);
+                    drawLine(0, -h, f, 0, refrColor);
+                    drawLine(f, 0, logicalWidth, h * (logicalWidth / f - 1), refrColor);
                 } else if (opticMode === 'lens' && opticType === 'concave') {
-                    drawLine(0, h, logicalWidth, h + h*(logicalWidth/Math.abs(f)), refrColor); drawLine(0, h, f, 0, virtColor, 1.5, true);
-                    drawLine(0, -h, logicalWidth, -h - h*(logicalWidth/Math.abs(f)), refrColor); drawLine(0, -h, f, 0, virtColor, 1.5, true);
+                    drawLine(0, h, logicalWidth, h + h * (logicalWidth / Math.abs(f)), refrColor);
+                    drawLine(0, h, f, 0, virtColor, 1.5, true);
+                    drawLine(0, -h, logicalWidth, -h - h * (logicalWidth / Math.abs(f)), refrColor);
+                    drawLine(0, -h, f, 0, virtColor, 1.5, true);
                 }
             } else {
                 // Standard Rays
-                drawLine(u, h, 0, h, rayColor); 
-                drawRayArrowhead(u, h, u/2, h, rayColor);
+                drawLine(u, h, 0, h, rayColor);
+                drawRayArrowhead(u, h, u / 2, h, rayColor);
 
                 if (opticMode === 'mirror') {
                     if (opticType === 'concave') {
-                        const slope1 = (0 - h) / (f - 0); 
-                        
+                        const slope1 = (0 - h) / (f - 0);
+
                         if (isInfinity || v < 0) {
-                            // Real Image: Stop ray EXACTLY at v (or edge of screen)
-                            let endX = isInfinity ? -logicalWidth : v;
+                            const endX = isInfinity ? -logicalWidth : v;
                             drawLine(0, h, endX, h + slope1 * endX, refrColor);
-                            drawRayArrowhead(0, h, f, 0, refrColor); // Arrowhead pointing to F
+                            drawRayArrowhead(0, h, f, 0, refrColor);
                         } else {
-                            // Virtual Image: Stop virtual ray EXACTLY at v
                             drawLine(0, h, -logicalWidth, h + slope1 * (-logicalWidth), refrColor);
                             drawRayArrowhead(0, h, f, 0, refrColor);
-                            drawLine(0, h, v, h + slope1 * v, virtColor, 1.5, true); 
-                        }
-                        
-                        drawLine(u, h, 0, 0, rayColor);
-                        drawRayArrowhead(u, h, u/2, u/2 * (h/u), rayColor);
-                        const slope2 = -h / u; 
-                        
-                        if (isInfinity || v < 0) {
-                            let endX = isInfinity ? -logicalWidth : v;
-                            drawLine(0, 0, endX, 0 + slope2 * endX, refrColor);
-                            let awX = Math.max(endX / 2, -150); // Ensure arrowhead is visible
-                            if (isInfinity) awX = -150;
-                            drawRayArrowhead(0, 0, awX, awX * slope2, refrColor);
-                        } else {
-                            drawLine(0, 0, -logicalWidth, 0 + slope2 * (-logicalWidth), refrColor);
-                            drawRayArrowhead(0, 0, -150, -150 * slope2, refrColor);
-                            drawLine(0, 0, v, 0 + slope2 * v, virtColor, 1.5, true); // Stop virtual ray at v
+                            drawLine(0, h, v, h + slope1 * v, virtColor, 1.5, true);
                         }
 
+                        drawLine(u, h, 0, 0, rayColor);
+                        drawRayArrowhead(u, h, u / 2, u / 2 * (h / u), rayColor);
+                        const slope2 = -h / u;
+
+                        if (isInfinity || v < 0) {
+                            const endX = isInfinity ? -logicalWidth : v;
+                            drawLine(0, 0, endX, slope2 * endX, refrColor);
+                            const awX = isInfinity ? -150 : Math.max(endX / 2, -150);
+                            drawRayArrowhead(0, 0, awX, awX * slope2, refrColor);
+                        } else {
+                            drawLine(0, 0, -logicalWidth, slope2 * (-logicalWidth), refrColor);
+                            drawRayArrowhead(0, 0, -150, -150 * slope2, refrColor);
+                            drawLine(0, 0, v, slope2 * v, virtColor, 1.5, true);
+                        }
                     } else {
                         // Convex Mirror
                         const slope1 = (h - 0) / (0 - f);
                         drawLine(0, h, -logicalWidth, h + slope1 * (-logicalWidth), refrColor);
                         drawRayArrowhead(0, h, -100, h + slope1 * -100, refrColor);
-                        drawLine(0, h, f, 0, virtColor, 1.5, true); 
-                        
-                        drawLine(u, h, 0, 0, rayColor);
-                        drawRayArrowhead(u, h, u/2, u/2 * (h/u), rayColor);
-                        const slope2 = -h / u; 
-                        
-                        drawLine(0, 0, -logicalWidth, 0 + slope2 * (-logicalWidth), refrColor);
-                        drawRayArrowhead(0, 0, -150, -150 * slope2, refrColor);
-                        drawLine(0, 0, v, 0 + slope2 * v, virtColor, 1.5, true); // Stop virtual ray at v
-                    }
+                        drawLine(0, h, f, 0, virtColor, 1.5, true);
 
+                        drawLine(u, h, 0, 0, rayColor);
+                        drawRayArrowhead(u, h, u / 2, u / 2 * (h / u), rayColor);
+                        const slope2 = -h / u;
+
+                        drawLine(0, 0, -logicalWidth, slope2 * (-logicalWidth), refrColor);
+                        drawRayArrowhead(0, 0, -150, -150 * slope2, refrColor);
+                        drawLine(0, 0, v, slope2 * v, virtColor, 1.5, true);
+                    }
                 } else {
                     // Lens
                     if (opticType === 'convex') {
                         const slope1 = (0 - h) / (f - 0);
-                        
+
                         if (isInfinity || v > 0) {
-                            let endX = isInfinity ? logicalWidth : v;
+                            const endX = isInfinity ? logicalWidth : v;
                             drawLine(0, h, endX, h + slope1 * endX, refrColor);
                             drawRayArrowhead(0, h, f, 0, refrColor);
                         } else {
                             drawLine(0, h, logicalWidth, h + slope1 * logicalWidth, refrColor);
                             drawRayArrowhead(0, h, f, 0, refrColor);
-                            drawLine(0, h, v, h + slope1 * v, virtColor, 1.5, true); // Stop virtual ray at v
+                            drawLine(0, h, v, h + slope1 * v, virtColor, 1.5, true);
                         }
 
                         drawLine(u, h, 0, 0, rayColor);
-                        drawRayArrowhead(u, h, u/2, u/2 * (h/u), rayColor);
+                        drawRayArrowhead(u, h, u / 2, u / 2 * (h / u), rayColor);
                         const slope2 = h / u;
-                        
+
                         if (isInfinity || v > 0) {
-                            let endX = isInfinity ? logicalWidth : v;
-                            drawLine(0, 0, endX, 0 + slope2 * endX, refrColor);
-                            let awX = Math.min(endX / 2, 150);
-                            if (isInfinity) awX = 150;
+                            const endX = isInfinity ? logicalWidth : v;
+                            drawLine(0, 0, endX, slope2 * endX, refrColor);
+                            const awX = isInfinity ? 150 : Math.min(endX / 2, 150);
                             drawRayArrowhead(0, 0, awX, awX * slope2, refrColor);
                         } else {
-                            drawLine(0, 0, logicalWidth, 0 + slope2 * logicalWidth, refrColor);
+                            drawLine(0, 0, logicalWidth, slope2 * logicalWidth, refrColor);
                             drawRayArrowhead(0, 0, 150, 150 * slope2, refrColor);
-                            drawLine(0, 0, v, 0 + slope2 * v, virtColor, 1.5, true); // Stop virtual ray at v
+                            drawLine(0, 0, v, slope2 * v, virtColor, 1.5, true);
                         }
-
                     } else {
                         // Concave Lens
                         const slope1 = (h - 0) / (0 - f);
                         drawLine(0, h, logicalWidth, h + slope1 * logicalWidth, refrColor);
                         drawRayArrowhead(0, h, 100, h + slope1 * 100, refrColor);
-                        drawLine(0, h, f, 0, virtColor, 1.5, true); 
+                        drawLine(0, h, f, 0, virtColor, 1.5, true);
 
                         drawLine(u, h, 0, 0, rayColor);
-                        drawRayArrowhead(u, h, u/2, u/2 * (h/u), rayColor);
+                        drawRayArrowhead(u, h, u / 2, u / 2 * (h / u), rayColor);
                         const slope2 = h / u;
-                        
-                        drawLine(0, 0, logicalWidth, 0 + slope2 * logicalWidth, refrColor);
-                        drawRayArrowhead(0, 0, 150, 150 * slope2, refrColor); 
-                        drawLine(0, 0, v, 0 + slope2 * v, virtColor, 1.5, true); // Stop virtual ray at v
+
+                        drawLine(0, 0, logicalWidth, slope2 * logicalWidth, refrColor);
+                        drawRayArrowhead(0, 0, 150, 150 * slope2, refrColor);
+                        drawLine(0, 0, v, slope2 * v, virtColor, 1.5, true);
                     }
                 }
             }
 
-            // 5. Draw Image 
+            // 5. Draw Image
             if (Math.abs(v) < 3000) {
                 const isVirtual = (opticMode === 'mirror' && v > 0) || (opticMode === 'lens' && v < 0);
-                // Draw the arrow connecting exactly from the axis to the strict ray intersection
-                drawHighQualityArrow(v, 0, h * m, isVirtual ? '#a78bfa' : '#c084fc', isVirtual); 
+                drawHighQualityArrow(
+                    v,
+                    0,
+                    h * m,
+                    isVirtual ? theme.entityImageVirtual : theme.entityImageReal,
+                    isVirtual
+                );
             }
         }
 
-        window.addEventListener('resize', () => {
-            render();
-        });
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(() => render());
+            ro.observe(container);
+        } else {
+            window.addEventListener('resize', () => render());
+        }
 
         updateUI();
         render();
-
     </script>
 </body>
 </html>
